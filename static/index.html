@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Multi-Agent Geo-Trust Pipeline for place change detection in Singapore's tourism and leisure sector">
+  <title>Geo-Trust Pipeline — Place Change Detection</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+  <!-- App CSS -->
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- ─── Top Bar ─────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="logo-icon">🌐</div>
+      <div>
+        <h1>Geo-Trust Pipeline</h1>
+        <div class="subtitle">Multi-Agent Place Change Detection</div>
+      </div>
+    </div>
+
+    <!-- ─── Navigation Tabs ─── -->
+    <nav class="topbar-nav" id="topbar-nav">
+      <button class="nav-tab active" data-view="dashboard" onclick="switchView('dashboard')">
+        <span class="nav-icon">📊</span> Dashboard
+      </button>
+      <button class="nav-tab" data-view="map" onclick="switchView('map')">
+        <span class="nav-icon">🗺️</span> Map
+      </button>
+      <button class="nav-tab" data-view="chat" onclick="switchView('chat')">
+        <span class="nav-icon">💬</span> Chat / XAI
+      </button>
+    </nav>
+
+    <div class="topbar-actions">
+      <div class="topbar-stats" id="topbar-stats" style="display:none;">
+        <div class="stat-chip">
+          <span>Signals</span>
+          <span class="value" id="stat-signals">0</span>
+        </div>
+        <div class="stat-chip">
+          <span>Changes</span>
+          <span class="value" id="stat-changes">0</span>
+        </div>
+        <div class="stat-chip">
+          <span>⏱️</span>
+          <span class="value" id="stat-time">0s</span>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="btn-run" onclick="runPipeline()">
+        ⚡ Run Pipeline
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- VIEW: DASHBOARD                                        -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div class="view-panel view-dashboard active" id="view-dashboard">
+
+    <!-- Place Verification Section -->
+    <div class="dash-section dash-verify-section">
+      <div class="dash-section-header">
+        <h3>🔍 Verify a Place</h3>
+        <span class="dash-subtitle">Check if a place exists in OSM and real-world sources</span>
+      </div>
+      <div class="verify-form">
+        <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+          <input type="text" id="place-search" class="verify-input" placeholder="Enter place name (e.g., Wild Honey At Bugis)">
+          <button class="btn btn-primary" onclick="verifyPlace()">Verify</button>
+        </div>
+        <div id="verification-results"></div>
+      </div>
+    </div>
+
+    <!-- Dashboard Summary Cards -->
+    <div class="dash-header">
+      <div class="dash-card dash-card-total">
+        <div class="dash-card-icon">📦</div>
+        <div class="dash-card-body">
+          <div class="dash-card-value" id="dash-total">—</div>
+          <div class="dash-card-label">Total POIs</div>
+        </div>
+      </div>
+      <div class="dash-card dash-card-extras">
+        <div class="dash-card-icon">🔴</div>
+        <div class="dash-card-body">
+          <div class="dash-card-value" id="dash-extras">—</div>
+          <div class="dash-card-label">Extras (Flagged)</div>
+        </div>
+      </div>
+      <div class="dash-card dash-card-missings">
+        <div class="dash-card-icon">🔵</div>
+        <div class="dash-card-body">
+          <div class="dash-card-value" id="dash-missings">—</div>
+          <div class="dash-card-label">Missings (Unnamed)</div>
+        </div>
+      </div>
+      <div class="dash-card dash-card-cols">
+        <div class="dash-card-icon">📋</div>
+        <div class="dash-card-body">
+          <div class="dash-card-value" id="dash-columns">—</div>
+          <div class="dash-card-label">Dataset Columns</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dashboard Body: Two columns -->
+    <div class="dash-body">
+
+      <!-- Left: Column Analysis Table -->
+      <div class="dash-section dash-columns-section">
+        <div class="dash-section-header">
+          <h3>📋 OSM Dataset Columns</h3>
+          <span class="dash-subtitle">Fill rates & data quality per field</span>
+        </div>
+        <div class="dash-table-wrap" id="dash-column-table">
+          <div class="empty-state">
+            <div class="icon">📊</div>
+            <p>Loading dataset analysis...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Verification Logs -->
+      <div class="dash-section dash-logs-section">
+        <div class="dash-section-header">
+          <h3>📝 Recent Verifications</h3>
+          <span class="dash-subtitle">Latest place verification results</span>
+        </div>
+        <div class="dash-log-list" id="dash-log-list">
+          <div class="empty-state">
+            <div class="icon">📝</div>
+            <p>Verification logs will appear here</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Category Distribution -->
+    <div class="dash-section dash-categories-section">
+      <div class="dash-section-header">
+        <h3>📊 Category Distribution</h3>
+        <span class="dash-subtitle">Top categories in the OSM dataset</span>
+      </div>
+      <div class="dash-categories" id="dash-categories">
+        <div class="empty-state">
+          <div class="icon">📊</div>
+          <p>Loading categories...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- VIEW: MAP                                              -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div class="view-panel view-map" id="view-map">
+
+    <!-- Sidebar (Place List) -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="search-wrapper">
+          <input type="text" class="search-box" id="search-input" placeholder="Search places..." oninput="filterPlaces()">
+        </div>
+      </div>
+
+      <div class="filter-row" id="filter-row">
+        <button class="filter-chip active" data-filter="all" onclick="setFilter('all', this)">All</button>
+        <button class="filter-chip" data-filter="accept" onclick="setFilter('accept', this)">✅ Accept</button>
+        <button class="filter-chip" data-filter="review" onclick="setFilter('review', this)">🔍 Review</button>
+        <button class="filter-chip" data-filter="reject" onclick="setFilter('reject', this)">❌ Reject</button>
+        <button class="filter-chip" data-filter="new_place" onclick="setFilter('new_place', this)">🆕 New</button>
+        <button class="filter-chip" data-filter="modified" onclick="setFilter('modified', this)">✏️ Modified</button>
+        <button class="filter-chip" data-filter="closed" onclick="setFilter('closed', this)">🚫 Closed</button>
+      </div>
+
+      <div class="place-list" id="place-list">
+        <div class="empty-state">
+          <div class="icon">🗺️</div>
+          <p>Run the pipeline to discover<br>place changes in Singapore</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Map -->
+    <main class="map-container">
+      <div id="map"></div>
+      <div class="loading-overlay" id="loading-overlay">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loading-text">Running pipeline agents...</div>
+      </div>
+    </main>
+
+    <!-- Right Panel -->
+    <aside class="right-panel">
+      <div class="panel-tabs">
+        <button class="panel-tab active" id="tab-chat" onclick="switchTab('chat')">💬 Chat</button>
+        <button class="panel-tab" id="tab-detail" onclick="switchTab('detail')">📋 Details</button>
+        <button class="panel-tab" id="tab-xai" onclick="switchTab('xai')">🧠 XAI</button>
+        <button class="panel-tab" id="tab-crowd" onclick="switchTab('crowd')">👥 Crowd</button>
+      </div>
+
+      <!-- Chat Panel -->
+      <div class="chat-panel" id="panel-chat">
+        <div class="chat-messages" id="chat-messages">
+          <div class="chat-msg bot">
+            💬 Welcome to Geo-Trust Pipeline! Run the pipeline and then ask me about the results.
+
+Try: "Show me the stats", "Any new places?", "Is this place open?"
+          </div>
+        </div>
+        <div class="chat-input-area">
+          <input type="text" class="chat-input" id="chat-input" placeholder="Ask about pipeline results..." onkeydown="if(event.key==='Enter') sendChat()">
+          <button class="btn btn-primary btn-sm" onclick="sendChat()">Send</button>
+        </div>
+      </div>
+
+      <!-- Detail Panel -->
+      <div class="detail-panel" id="panel-detail">
+        <div class="empty-state">
+          <div class="icon">📋</div>
+          <p>Click on a place to view details</p>
+        </div>
+      </div>
+
+      <!-- XAI Panel -->
+      <div class="detail-panel" id="panel-xai">
+        <div class="empty-state">
+          <div class="icon">🧠</div>
+          <p>Select a place to see<br>AI reasoning breakdown</p>
+        </div>
+      </div>
+
+      <!-- Crowd Detection Panel -->
+      <div class="detail-panel" id="panel-crowd">
+        <div class="empty-state" id="crowd-empty">
+          <div class="icon">👥</div>
+          <p>Select a place, then click<br>"Analyze Crowd" to run YOLOv8<br>people detection on Mapillary images</p>
+        </div>
+        <div id="crowd-content" style="display:none;">
+          <div class="crowd-header" id="crowd-header"></div>
+          <div class="crowd-images" id="crowd-images"></div>
+          <div class="crowd-reasoning" id="crowd-reasoning"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- VIEW: CHAT (Full-Screen XAI Chat)                      -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div class="view-panel view-chat-full" id="view-chat">
+    <div class="chat-full-container">
+      <div class="chat-full-header">
+        <div class="chat-full-title">
+          <span class="chat-full-icon">🧠</span>
+          <div>
+            <h2>XAI Chat Assistant</h2>
+            <p>Ask questions about the pipeline, places, or dataset analysis</p>
+          </div>
+        </div>
+      </div>
+      <div class="chat-full-messages" id="chat-full-messages">
+        <div class="chat-msg bot">
+          🧠 Welcome to the XAI Chat Assistant!
+
+I can help you understand:
+• Pipeline results and statistics
+• Place analysis and trust scores
+• Dataset quality and coverage
+• How the Geo-Trust Pipeline works
+
+Try asking: "Show me the stats", "Explain the pipeline", "Dataset info"
+        </div>
+      </div>
+      <div class="chat-full-input-area">
+        <div class="chat-full-input-wrapper">
+          <input type="text" class="chat-full-input" id="chat-full-input"
+                 placeholder="Ask anything about the pipeline, places, or dataset..."
+                 onkeydown="if(event.key==='Enter') sendFullChat()">
+          <button class="btn btn-primary" onclick="sendFullChat()">
+            Send ➤
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ─── Scripts ──────────────────────────────────────────── -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="/static/app.js"></script>
+
+</body>
+</html>
